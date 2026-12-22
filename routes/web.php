@@ -134,4 +134,3 @@ Route::get('/__db-check', function (\Illuminate\Http\Request $request) {
     }
 
 })->middleware('throttle:5,1');
-```
