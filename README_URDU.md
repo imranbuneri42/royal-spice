@@ -1,4 +1,4 @@
-# Royal Spice - Restaurant Management System (Laravel 11)
+# Royal Spice - Restaurant Management System (Laravel 12)
 
 ## Zaroorat
 PHP 8.2+, Composer, MySQL (XAMPP / Laragon theek hai). Internet chahiye (Bootstrap, fonts, food photos CDN se aati hain).
