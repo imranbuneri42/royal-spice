@@ -1,3 +1,4 @@
+```php
 <?php
 
 use App\Http\Controllers\{AuthController, CartController, CheckoutController, HomeController, MenuController, ReservationController};
@@ -37,6 +38,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-password/{token}', [AuthController::class, 'showReset'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'reset'])->name('password.update');
 });
+
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // ---------- Customer area ----------
@@ -50,6 +52,7 @@ Route::middleware(['auth', 'role:customer'])->group(function () {
 
 // ---------- Admin panel ----------
 Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
+
     // Admin + Staff
     Route::middleware('role:admin,staff')->group(function () {
         Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
@@ -69,16 +72,66 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
         Route::resource('foods', Admin\FoodController::class)->except('show');
         Route::resource('tables', Admin\TableController::class)->except('show');
         Route::resource('staff', Admin\StaffController::class)->except('show');
+
         Route::get('/customers', [Admin\CustomerController::class, 'index'])->name('customers.index');
         Route::get('/customers/{customer}', [Admin\CustomerController::class, 'show'])->name('customers.show');
         Route::delete('/customers/{customer}', [Admin\CustomerController::class, 'destroy'])->name('customers.destroy');
+
         Route::delete('/reservations/{reservation}', [Admin\ReservationController::class, 'destroy'])->name('reservations.destroy');
         Route::delete('/messages/{message}', [Admin\MessageController::class, 'destroy'])->name('messages.destroy');
+
         Route::get('/reviews', [Admin\ReviewController::class, 'index'])->name('reviews.index');
         Route::patch('/reviews/{review}', [Admin\ReviewController::class, 'toggle'])->name('reviews.toggle');
         Route::delete('/reviews/{review}', [Admin\ReviewController::class, 'destroy'])->name('reviews.destroy');
+
         Route::get('/reports', [Admin\ReportController::class, 'index'])->name('reports.index');
         Route::get('/settings', [Admin\SettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
     });
 });
+
+// ---------- Temporary Protected Database Diagnostic ----------
+Route::get('/__db-check', function (\Illuminate\Http\Request $request) {
+
+    $expectedToken = (string) config('db_export.token');
+    $providedToken = (string) $request->bearerToken();
+
+    if ($expectedToken === '' || !hash_equals($expectedToken, $providedToken)) {
+        abort(404);
+    }
+
+    try {
+        $database = \Illuminate\Support\Facades\DB::connection();
+
+        $database->getPdo();
+
+        $tables = $database->select('SHOW TABLES');
+
+        $tableNames = [];
+
+        foreach ($tables as $table) {
+            $tableName = array_values((array) $table)[0];
+
+            $tableNames[] = [
+                'table' => $tableName,
+                'records' => $database->table($tableName)->count(),
+            ];
+        }
+
+        return response()->json([
+            'connected' => true,
+            'database' => $database->getDatabaseName(),
+            'tables' => $tableNames,
+        ]);
+
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\Log::error('Temporary database diagnostic failed.');
+
+        return response()->json([
+            'connected' => false,
+            'message' => 'Database diagnostic failed. Check application logs.',
+        ], 500);
+    }
+
+})->middleware('throttle:5,1');
+```
